@@ -21,7 +21,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 g++ mak
 RUN curl -fsSL -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64-baseline.zip \
     && echo "${BUN_SHA256}  /tmp/bun.zip" | sha256sum -c - && unzip -q -j -d /usr/local/bin /tmp/bun.zip '*/bun' \
     && chmod 755 /usr/local/bin/bun && rm /tmp/bun.zip && bun --version
-RUN npm install -g --prefix /opt/tools --no-audit --no-fund pm2@6.0.10 esbuild@0.28.2 && /opt/tools/bin/esbuild --version
+RUN npm install -g --prefix /opt/tools --no-audit --no-fund pm2@7.1.4 esbuild@0.28.2 && /opt/tools/bin/esbuild --version
 # for AP_EXECUTION_MODE=SANDBOX_CODE_ONLY; upstream puts it here too
 RUN mkdir -p /usr/src && cd /usr/src && echo '{"trustedDependencies":["isolated-vm"]}' > package.json && bun install isolated-vm@6.0.2
 

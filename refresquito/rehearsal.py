@@ -86,6 +86,13 @@ def run(token, project, fid, n):
         print(str(call(f'/api/v1/flow-runs?flowId={fid}&projectId={project}&limit=1', token=token)[1])[:1500]); sys.exit(1)
     print(f'ok   run of {fid} in {time.time() - t:.1f} s: {r}')
 
+def web():
+    with urllib.request.urlopen(B + '/', timeout=20) as r: html = r.read().decode(); cache = r.headers['Cache-Control']
+    asset = html.split('/assets/')[1].split('"')[0]
+    with urllib.request.urlopen(B + '/assets/' + asset, timeout=20) as r: got = r.headers['Cache-Control']
+    if 'no-cache' not in cache or 'immutable' not in got: sys.exit(f'FAIL Cache-Control: {cache} / {got}')
+    print('ok   the web and its cache headers')
+
 def git(token, pid):
     d = os.path.expanduser('~/.cache/ap-rehearsal-ssh'); os.makedirs(d, exist_ok=True); key = d + '/key'
     if not os.path.exists(key): subprocess.run(['ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', key], check=True)
@@ -117,7 +124,7 @@ def main():
             time.sleep(2)
         pid = project(s['token']); fid = flow(s['token'], pid, 'seed'); json.dump({'flow': fid}, open(STATE, 'w')); return run(s['token'], pid, fid, 21)
     if cmd == 'check':
-        s = must('sign-in', call('/api/v1/authentication/sign-in', user)); print('ok   sign-in with the old user'); pid = project(s['token'])
+        web(); s = must('sign-in', call('/api/v1/authentication/sign-in', user)); print('ok   sign-in with the old user'); pid = project(s['token'])
         run(s['token'], pid, json.load(open(STATE))['flow'], 4)
         return run(s['token'], pid, flow(s['token'], pid, 'new'), 5)
     if cmd == 'git':

@@ -11,7 +11,7 @@ for (const p of packages) {
     if (!fs.existsSync(dist)) { console.log('no dist:', p); continue }
     for (const file of walk(dist)) {
         for (const [, name] of fs.readFileSync(file, 'utf8').matchAll(/(?:\brequire|\bimport)\(["'`]([^"'`$]+)["'`]\)/g)) {
-            if (name.startsWith('.') || isBuiltin(name)) continue
+            if (name.startsWith('.') || isBuiltin(name) || name === 'redis-memory-server') continue   // see runtime-packages.js
             const key = p + ' ' + name
             if (seen.has(key)) continue
             seen.set(key, 1)
