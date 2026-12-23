@@ -9,9 +9,21 @@ ARG BASE=dhi.io/node:24-debian13@sha256:1358b5eba9e6a28d22b27370b7c32ca2a8f5fe83
 #   git, ssh, sh   Git Sync (GIT_SSH_COMMAND goes through sh)     pdftoppm   "Convert to Image" of the PDF piece
 #   ps             tree-kill, after every install of a piece
 FROM ${BUILDER} AS programs
-RUN apt-get update && apt-get install -y --no-install-recommends dash git openssh-client poppler-utils poppler-data procps
+RUN apt-get update && apt-get install -y --no-install-recommends dash git poppler-utils poppler-data procps
 COPY refresquito/rootfs.sh /rootfs.sh
 RUN bash /rootfs.sh /rootfs
+# Only the ssh client, from the release of OpenSSH: Debian 13 stays on 10.0, where CVE-2026-60002 (critical, in the client)
+# has no fix. The digest is of the tarball that verifies with the release key 7168B983815A5EEF59A4ADFD2A3F414E736060BA.
+ARG OPENSSH_VERSION=10.6p2
+ARG OPENSSH_SHA256=9ae44872090cf2f06b3cf9ff147e7f16f309671340763ed2f99248398ae29d5b
+RUN apt-get install -y --no-install-recommends gcc libc6-dev make gzip libssl-dev zlib1g-dev curl ca-certificates \
+    && curl -fsSL -o /tmp/ssh.tar.gz https://cdn.openbsd.org/pub/OpenBSD/OpenSSH/portable/openssh-${OPENSSH_VERSION}.tar.gz \
+    && echo "${OPENSSH_SHA256}  /tmp/ssh.tar.gz" | sha256sum -c - && mkdir /tmp/ssh && tar xzf /tmp/ssh.tar.gz -C /tmp/ssh --strip-components=1 \
+    && cd /tmp/ssh && ./configure --prefix=/usr --sysconfdir=/etc/ssh --disable-security-key --disable-pkcs11 >/dev/null && make -j4 ssh >/dev/null \
+    && install -s -D -m 755 ssh /rootfs/usr/bin/ssh && install -D -m 644 ssh_config /rootfs/etc/ssh/ssh_config && /rootfs/usr/bin/ssh -V
+# its package record, so that the scanners still report new vulnerabilities of OpenSSH
+RUN printf 'Package: openssh-client\nStatus: install ok installed\nArchitecture: amd64\nSource: openssh\nVersion: 1:%s-0refresquito1\nMaintainer: Refresquito\nDescription: ssh client only, built from the OpenSSH release\n' \
+    "${OPENSSH_VERSION}" > /rootfs/var/lib/dpkg/status.d/openssh-client
 
 # Stage 2 - what the build needs, and the tools that also run in the image (bun installs the pieces, esbuild the code steps)
 FROM ${BUILDER} AS tools

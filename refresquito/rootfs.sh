@@ -3,7 +3,7 @@
 # see them. Packages the final image already has are left out (its own copies win).
 set -euo pipefail
 out=$1; mkdir -p "$out/var/lib/dpkg/status.d"
-programs="dash git openssh-client poppler-utils poppler-data procps"
+programs="dash git poppler-utils poppler-data procps"
 in_base=" base-files ca-certificates gcc-14-base libc6 libgcc-s1 libgomp1 libssl3t64 libstdc++6 libzstd1 netbase nodejs-24 openssl-provider-legacy tzdata zlib1g "
 # Git over HTTP is not used (Git Sync accepts ssh remotes only): without it, no libcurl and its libraries
 unused='/git-core/git-(remote-(http|https|ftp|ftps)|http-(fetch|push|backend)|imap-send)$'
