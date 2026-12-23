@@ -1,0 +1,73 @@
+# syntax=docker/dockerfile:1
+# Activepieces of Refresquito (this fork) on Docker Hardened Images: Debian 13, uid 1000, no compilers, npm, apt or
+# Python. Upstream's Dockerfile (root, Debian 11) stays as it is, to merge new versions without conflicts.
+# Built on the host by refresquito/release.sh from the copies of the bases in Harbor (dhi.io asks for a login).
+ARG BUILDER=dhi.io/node:24-debian13-dev@sha256:6598831c588dbe3d0075c72301b9a55c34245118e717bb1c40eb228e13977343
+ARG BASE=dhi.io/node:24-debian13@sha256:1358b5eba9e6a28d22b27370b7c32ca2a8f5fe83879445978801405a5616d9dd
+
+# Stage 1 - the programs Activepieces starts while it runs, with only the packages they need:
+#   git, ssh, sh   Git Sync (GIT_SSH_COMMAND goes through sh)     pdftoppm   "Convert to Image" of the PDF piece
+#   ps             tree-kill, after every install of a piece
+FROM ${BUILDER} AS programs
+RUN apt-get update && apt-get install -y --no-install-recommends dash git openssh-client poppler-utils poppler-data procps
+COPY refresquito/rootfs.sh /rootfs.sh
+RUN bash /rootfs.sh /rootfs
+
+# Stage 2 - what the build needs, and the tools that also run in the image (bun installs the pieces, esbuild the code steps)
+FROM ${BUILDER} AS tools
+ARG BUN_VERSION=1.3.1
+ARG BUN_SHA256=a0f95a79274c06c252cdaabf1d0e878e15d0d30679bf6752e0326ec141302323
+RUN apt-get update && apt-get install -y --no-install-recommends python3 g++ make unzip curl ca-certificates && rm -rf /var/lib/apt/lists/*
+RUN curl -fsSL -o /tmp/bun.zip https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64-baseline.zip \
+    && echo "${BUN_SHA256}  /tmp/bun.zip" | sha256sum -c - && unzip -q -j -d /usr/local/bin /tmp/bun.zip '*/bun' \
+    && chmod 755 /usr/local/bin/bun && rm /tmp/bun.zip && bun --version
+RUN npm install -g --prefix /opt/tools --no-audit --no-fund pm2@6.0.10 esbuild@0.28.2 && /opt/tools/bin/esbuild --version
+# for AP_EXECUTION_MODE=SANDBOX_CODE_ONLY; upstream puts it here too
+RUN mkdir -p /usr/src && cd /usr/src && echo '{"trustedDependencies":["isolated-vm"]}' > package.json && bun install isolated-vm@6.0.2
+
+# Stage 3 - build (the same steps as upstream)
+FROM tools AS build
+WORKDIR /usr/src/app
+COPY .npmrc package.json bun.lock bunfig.toml ./
+COPY packages/ ./packages/
+RUN --mount=type=cache,id=activepieces-bun,target=/root/.bun/install/cache bun install --frozen-lockfile
+COPY turbo.json tsconfig.base.json LICENSE ./
+RUN npx turbo run build --concurrency=4 --filter=web --filter=@activepieces/engine --filter=api --filter=worker
+RUN find dist/packages/web -name '*.map' -delete
+RUN node -e "const {getMigrations} = require('./packages/server/api/dist/src/app/database/postgres-connection'); \
+  process.stdout.write(JSON.stringify(getMigrations().map(M => new M().name)))" > packages/server/api/dist/src/migration-manifest.json
+RUN rm -rf packages/pieces/core packages/pieces/custom && \
+    find packages/pieces/community -mindepth 1 -maxdepth 1 -type d \
+      ! -name slack ! -name square ! -name facebook-leads ! -name intercom -exec rm -rf {} + && \
+    find . -name node_modules -prune -exec rm -rf {} +
+COPY refresquito/runtime-packages.js refresquito/
+# bun.lock without the removed pieces; the versions stay (upstream deletes the file and resolves everything again)
+RUN --mount=type=cache,id=activepieces-bun,target=/root/.bun/install/cache node refresquito/runtime-packages.js && bun install --lockfile-only
+
+# Stage 4 - the application with its production dependencies
+FROM tools AS production
+WORKDIR /usr/src/app
+COPY --from=build /usr/src/app/package.json /usr/src/app/.npmrc /usr/src/app/bun.lock /usr/src/app/bunfig.toml /usr/src/app/LICENSE ./
+COPY --from=build /usr/src/app/packages ./packages
+COPY --from=build /usr/src/app/dist/packages/engine/ ./dist/packages/engine/
+RUN --mount=type=cache,id=activepieces-bun,target=/root/.bun/install/cache bun install --production
+COPY --from=build /usr/src/app/dist/packages/web ./dist/packages/web/
+COPY refresquito/entrypoint.js ./entrypoint.js
+# the only folders it writes, besides /tmp and HOME: pieces and code steps; keys and copies of Git Sync
+RUN mkdir -p cache tmp && chown 1000:1000 cache tmp
+
+# Stage 5 - the image
+FROM ${BASE}
+COPY --from=programs /rootfs/ /
+COPY --from=tools /usr/local/bin/bun /usr/local/bin/bun
+COPY --from=tools /opt/tools /opt/tools
+COPY --from=tools /usr/src/node_modules /usr/src/node_modules
+# owned by root: the process cannot change its own code
+COPY --from=production /usr/src/app /usr/src/app
+ENV PATH=/opt/tools/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+    HOME=/home/node PM2_HOME=/tmp/.pm2 LANG=C.UTF-8 LC_ALL=C.UTF-8 AP_PORT=8080
+LABEL service=activepieces
+WORKDIR /usr/src/app
+USER 1000:1000
+EXPOSE 8080
+ENTRYPOINT ["node", "/usr/src/app/entrypoint.js"]
