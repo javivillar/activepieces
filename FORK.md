@@ -10,6 +10,12 @@ Branched from tag **`0.85.4`**. Base repo: `activepieces/activepieces`.
 This fork: `javivillar/activepieces`. PR (against a synthetic base branch
 pinned to `0.85.4`, so the diff is clean): [#1](https://github.com/javivillar/activepieces/pull/1).
 
+**The image that the platform runs** is built from the branch `hardened-image`, on hardened bases: how to build,
+test and publish it, and what it changes in the code of the server, is in
+[refresquito/README.md](refresquito/README.md). The workflow `refresquito-keycloak-build.yml` still builds the
+previous image (`ghcr.io/javivillar/activepieces`, up to activepieces-oneke 0.3.1) on each push to
+`refresquito-keycloak-sso`.
+
 Read this before rebasing/merging onto a newer upstream tag — it tells you
 *why* each change exists, not just what changed, so you can judge whether
 it still applies or whether upstream has since made it unnecessary.
