@@ -10,6 +10,11 @@ Branched from tag **`0.85.4`**. Base repo: `activepieces/activepieces`.
 This fork: `javivillar/activepieces`. PR (against a synthetic base branch
 pinned to `0.85.4`, so the diff is clean): [#1](https://github.com/javivillar/activepieces/pull/1).
 
+**The image that the platform runs** is built from the branch `hardened-image`, on hardened bases: how to build,
+test and publish it, and what it changes in the code of the server, is in
+[refresquito/README.md](refresquito/README.md). The previous image
+(`ghcr.io/javivillar/activepieces`, up to activepieces-oneke 0.3.1) stays published, but nothing builds it any more.
+
 Read this before rebasing/merging onto a newer upstream tag — it tells you
 *why* each change exists, not just what changed, so you can judge whether
 it still applies or whether upstream has since made it unnecessary.
@@ -54,11 +59,9 @@ this whole approach needs to be reconsidered.
   `predefinedPlatformId: await platformUtils.getPlatformIdForRequest(req)`
   — that platform resolution is the important bit, see below.
 
-- `.github/workflows/refresquito-keycloak-build.yml`
-  Self-contained CI (plain `docker/build-push-action` + buildx) publishing
-  only to `ghcr.io/javivillar/activepieces`. Upstream's own
-  `release-self-hosted.yml` needs a paid Depot project token this fork
-  doesn't have — don't try to reuse it.
+- `refresquito/`
+  Builds the image on the host. Upstream's own `release-self-hosted.yml` needs a paid
+  Depot project token this fork doesn't have — don't try to reuse it.
 
 - `packages/web/src/assets/img/custom/auth/keycloak.svg`
   A generic Material-Symbols "key" glyph, **not** Keycloak's real logo

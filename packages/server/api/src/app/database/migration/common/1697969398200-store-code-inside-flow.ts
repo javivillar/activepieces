@@ -1,5 +1,5 @@
 import { isNil } from '@activepieces/shared'
-import decompress from 'decompress'
+import JSZip from 'jszip'
 import { MigrationInterface, QueryRunner } from 'typeorm'
 import { system } from '../../../helper/system/system'
 
@@ -192,7 +192,7 @@ const flattenCodeStep = async (
             )
             return
         }
-        const buffer = await decompress(file.data)
+        const buffer = await unzip(file.data)
         const code = buffer.find(
             (f: { path: string | string[] }) =>
                 f.path.includes('index.ts') || f.path.includes('index.js'),
@@ -211,6 +211,13 @@ const flattenCodeStep = async (
             packageJson: packageJson.data.toString('utf-8'),
         }
     }
+}
+
+// the artifacts of code steps were zip files; anything else counts as not found
+const unzip = async (data: Buffer): Promise<{ path: string, data: Buffer }[]> => {
+    const zip = await JSZip.loadAsync(data).catch(() => null)
+    const files = Object.values(zip?.files ?? {}).filter((f) => !f.dir)
+    return Promise.all(files.map(async (f) => ({ path: f.name, data: await f.async('nodebuffer') })))
 }
 
 const removeNewCodeField = async (

@@ -4,7 +4,7 @@ import { fileSystemUtils } from '@activepieces/server-utils'
 import { ActivepiecesError, ApEnvironment, ConfigureRepoRequest, ErrorCode, GitRepo } from '@activepieces/shared'
 import { FastifyBaseLogger } from 'fastify'
 import { nanoid } from 'nanoid'
-import simpleGit, { SimpleGit } from 'simple-git'
+import { SimpleGit, simpleGit } from 'simple-git'
 import { userIdentityService } from '../../../../authentication/user-identity/user-identity-service'
 import { system } from '../../../../helper/system/system'
 import { AppSystemProp } from '../../../../helper/system/system-props'
@@ -87,6 +87,7 @@ async function initGitRepo(
     const git = simpleGit({
         baseDir,
         binary: 'git',
+        allowEnvironment: ['GIT_SSH_COMMAND'],
         unsafe: {
             allowUnsafeSshCommand: true,
             allowUnsafeProtocolOverride: true,

@@ -3,7 +3,7 @@ import path from 'path'
 import { fileSystemUtils } from '@activepieces/server-utils'
 import { ActivepiecesError, ErrorCode, RefresquitoGitRepo, tryCatch } from '@activepieces/shared'
 import { nanoid } from 'nanoid'
-import simpleGit, { SimpleGit } from 'simple-git'
+import { SimpleGit, simpleGit } from 'simple-git'
 import { gitPathSafety } from './git-path-safety'
 import { gitSshKey } from './git-ssh-key'
 
@@ -94,6 +94,7 @@ function buildSimpleGitClient({ baseDir, sshCommand }: { baseDir: string, sshCom
     return simpleGit({
         baseDir,
         binary: 'git',
+        allowEnvironment: ['GIT_SSH_COMMAND'],
         unsafe: {
             allowUnsafeSshCommand: true,
             allowUnsafeProtocolOverride: true,
